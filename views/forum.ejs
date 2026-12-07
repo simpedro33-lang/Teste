@@ -1,0 +1,109 @@
+<%
+  var buildUrl = function (over) {
+    var p = { cat: selCat, q: query, sort: sort !== 'recent' ? sort : '', filter: statusFilter };
+    Object.keys(over).forEach(function (k) { p[k] = over[k]; });
+    var parts = [];
+    ['cat', 'q', 'sort', 'filter'].forEach(function (k) { if (p[k]) parts.push(k + '=' + encodeURIComponent(p[k])); });
+    return '/forum' + (parts.length ? '?' + parts.join('&') : '');
+  };
+%>
+<div class="container-sm page-pad">
+  <div class="page-header-row">
+    <div>
+      <h1 class="page-title">Fórum de Discussões</h1>
+      <p class="page-subtitle">Tire dúvidas, compartilhe informações e debata temas acadêmicos.</p>
+    </div>
+    <% if (loggedIn) { %>
+      <a href="/forum/novo" class="btn btn-primary btn-lg"><%- icon('plus', 16) %>Criar Tópico</a>
+    <% } else { %>
+      <a href="/login?next=%2Fforum%2Fnovo" class="btn btn-secondary"><%- icon('logIn', 16) %>Entre para participar</a>
+    <% } %>
+  </div>
+
+  <% if (typeof removed !== 'undefined' && removed) { %>
+    <div class="auth-success" role="status"><%- icon('checkCircle2', 16) %>Tópico excluído.</div>
+  <% } %>
+  <% if (typeof analysis !== 'undefined' && analysis) { %>
+    <div class="auth-error auth-warning" role="status"><%- icon('alertCircle', 16) %><span>Seu tópico foi enviado para análise da moderação e será publicado se for aprovado. <a href="/notificacoes">Ver o motivo</a></span></div>
+  <% } %>
+
+  <nav class="cat-filter-grid" aria-label="Filtrar por categoria">
+    <% categories.forEach(function(c) { %>
+      <% var isActive = selCat === c.id; %>
+      <a href="<%= buildUrl({ cat: isActive ? '' : c.id }) %>"
+        class="cat-filter-btn badge <%= isActive ? 'active' : c.cls %>"<%- isActive ? ' aria-current="true"' : '' %>>
+        <%= c.label %>
+      </a>
+    <% }) %>
+  </nav>
+
+  <nav class="filter-row" aria-label="Filtrar por situação">
+    <a href="<%= buildUrl({ filter: '' }) %>" class="sort-btn <%= !statusFilter ? 'active' : '' %>"<%- !statusFilter ? ' aria-current="true"' : '' %>>Todos</a>
+    <a href="<%= buildUrl({ filter: 'unanswered' }) %>" class="sort-btn <%= statusFilter === 'unanswered' ? 'active' : '' %>"<%- statusFilter === 'unanswered' ? ' aria-current="true"' : '' %>>
+      <%- icon('messageSquare', 16) %>Sem resposta
+    </a>
+    <a href="<%= buildUrl({ filter: 'solved' }) %>" class="sort-btn <%= statusFilter === 'solved' ? 'active' : '' %>"<%- statusFilter === 'solved' ? ' aria-current="true"' : '' %>>
+      <%- icon('checkCircle2', 16) %>Resolvidos
+    </a>
+  </nav>
+
+  <div class="search-filter-row">
+    <form class="search-box" method="GET" action="/forum" role="search">
+      <%- icon('search', 16, 'search-icon') %>
+      <label for="forum-search" class="sr-only">Buscar tópicos pelo título ou conteúdo</label>
+      <input type="search" id="forum-search" name="q" value="<%= query %>" placeholder="Buscar tópicos...">
+      <% if (selCat) { %><input type="hidden" name="cat" value="<%= selCat %>"><% } %>
+      <% if (sort !== 'recent') { %><input type="hidden" name="sort" value="<%= sort %>"><% } %>
+      <% if (statusFilter) { %><input type="hidden" name="filter" value="<%= statusFilter %>"><% } %>
+      <button type="submit" class="search-submit">Buscar</button>
+    </form>
+    <nav class="sort-buttons" aria-label="Ordenar tópicos">
+      <a href="<%= buildUrl({ sort: '' }) %>" class="sort-btn <%= sort === 'recent' ? 'active' : '' %>"<%- sort === 'recent' ? ' aria-current="true"' : '' %>>
+        <%- icon('clock', 16) %><span>Recentes</span>
+      </a>
+      <a href="<%= buildUrl({ sort: 'popular' }) %>" class="sort-btn <%= sort === 'popular' ? 'active' : '' %>"<%- sort === 'popular' ? ' aria-current="true"' : '' %>>
+        <%- icon('trendingUp', 16) %><span>Populares</span>
+      </a>
+    </nav>
+  </div>
+
+  <% if (topics.length === 0) { %>
+    <div class="empty-state boxed">
+      <%- icon('messageSquare', 48, 'empty-icon') %>
+      <h2>Nenhum tópico encontrado</h2>
+      <p>Tente outros termos ou crie um novo tópico.</p>
+      <div class="empty-actions">
+        <a href="/forum" class="btn btn-outline btn-sm">Limpar filtros</a>
+        <% if (loggedIn) { %><a href="/forum/novo" class="btn btn-sm btn-primary">Criar Tópico</a><% } %>
+      </div>
+    </div>
+  <% } else { %>
+    <div>
+      <% topics.forEach(function(t) { %>
+        <a href="/forum/topico/<%= t._id %>" class="topic-list-item">
+          <div class="topic-list-icon <%= t.locked ? 'is-locked' : (t.isRecent ? 'is-new' : '') %>">
+            <%- t.locked ? icon('lock', 16) : icon('messageCircle', 16) %>
+          </div>
+          <div class="topic-row-body">
+            <div class="topic-row-title-line">
+              <span class="topic-row-title"><%= t.title %></span>
+              <% if (t.isRecent) { %><span class="tag-new">Novo</span><% } %>
+              <% if (t.solved) { %><span class="tag-solved"><%- icon('checkCircle2', 10) %>Resolvido</span><% } %>
+              <% if (t.locked) { %><span class="tag-locked"><%- icon('lock', 10) %>Encerrado</span><% } %>
+            </div>
+            <div class="topic-row-meta">
+              <span class="badge <%= catCls(t.category) %>"><%= catLabel(t.category) %></span>
+              <span><%= t.authorName %></span>
+              <span><%= fmtDate(t.createdAt) %></span>
+            </div>
+          </div>
+          <div class="topic-row-stats">
+            <div class="replies"><%- icon('messageSquare', 14) %><span><%= t.replyCount || 0 %> <%= plural(t.replyCount || 0, 'resposta', 'respostas') %></span></div>
+            <div class="views"><%= t.views %> <%= plural(t.views, 'visualização', 'visualizações') %></div>
+          </div>
+        </a>
+      <% }) %>
+    </div>
+    <%- include('partials/pagination') %>
+  <% } %>
+</div>

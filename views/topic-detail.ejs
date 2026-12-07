@@ -1,0 +1,212 @@
+<%
+  var me = (loggedIn && currentUser) ? String(currentUser.id) : null;
+  var isOwner = !!me && String(topic.author) === me;
+  var canMarkSolution = isOwner || isAdmin;
+  var topicUrl = '/forum/topico/' + topic._id;
+%>
+<div class="container-md page-pad">
+  <nav class="breadcrumb" aria-label="Você está em">
+    <a href="/forum"><%- icon('arrowLeft', 16) %>Fórum</a>
+    <%- icon('chevronRight', 12, 'chevron') %>
+    <span class="current" aria-current="page"><%= topic.title %></span>
+  </nav>
+
+  <% if (notice) { %>
+    <% if (typeof noticeIsWarning !== 'undefined' && noticeIsWarning) { %>
+      <div class="auth-error auth-warning" role="status"><%- icon('alertCircle', 16) %><span><%= notice %> <a href="/notificacoes">Ver o motivo</a></span></div>
+    <% } else { %>
+      <div class="auth-success" role="status"><%- icon('checkCircle2', 16) %><%= notice %></div>
+    <% } %>
+  <% } %>
+  <% if (actionError) { %>
+    <div class="auth-error" tabindex="-1" data-autofocus-error><%- icon('alertCircle', 16) %><%= actionError %></div>
+  <% } %>
+
+  <% if (topic.locked) { %>
+    <div class="notice-box">
+      <%- icon('lock', 16) %>
+      <p>Este tópico foi encerrado pela moderação. Novas respostas não são permitidas.</p>
+    </div>
+  <% } %>
+
+  <article class="topic-main-card">
+    <div class="topic-main-header">
+      <div class="topic-main-header-row">
+        <div class="topic-main-header-text">
+          <h1 class="topic-main-title"><%= topic.title %></h1>
+          <div class="topic-main-tags">
+            <span class="badge badge-white"><%= catLabel(topic.category) %></span>
+            <% if (solvedCommentId) { %><span class="badge badge-white"><%- icon('checkCircle2', 12) %> Resolvido</span><% } %>
+            <% if (isAdmin && topic.suspectTerms && topic.suspectTerms.length) { %><span class="badge badge-white" title="Termos suspeitos: <%= topic.suspectTerms.join(', ') %>"><%- icon('alertCircle', 12) %> Termos suspeitos</span><% } %>
+            <% (topic.tags || []).forEach(function(tag) { %>
+              <span class="hashtag">#<%= tag %></span>
+            <% }) %>
+          </div>
+        </div>
+        <% if (topic.locked) { %><%- icon('lock', 20) %><% } %>
+      </div>
+    </div>
+    <div class="topic-main-body">
+      <div class="topic-author-row">
+        <div class="topic-author-avatar"><%- icon('user', 16) %></div>
+        <div>
+          <div class="topic-author-name"><%= topic.authorName %></div>
+          <div class="topic-author-date"><time datetime="<%= new Date(topic.createdAt).toISOString() %>"><%= fmtDate(topic.createdAt) %></time><% if (topic.editedAt) { %> · editado em <time datetime="<%= new Date(topic.editedAt).toISOString() %>"><%= fmtDateTime(topic.editedAt) %></time><% } %></div>
+        </div>
+      </div>
+      <p class="topic-content-text"><%= topic.content %></p>
+      <div class="topic-footer-row">
+        <span class="with-icon"><%- icon('messageSquare', 14) %><%= totalComments %> <%= plural(totalComments, 'resposta', 'respostas') %></span>
+        <span><%= topic.views || 0 %> <%= plural(topic.views || 0, 'visualização', 'visualizações') %></span>
+        <% if (loggedIn && !isOwner) { %>
+          <form method="POST" action="/forum/topico/<%= topic._id %>/seguir" class="inline-form">
+            <%- include('partials/csrf-field') %>
+            <% if (page > 1) { %><input type="hidden" name="page" value="<%= page %>"><% } %>
+            <button type="submit" class="btn btn-outline btn-sm" aria-pressed="<%= isFollowing ? 'true' : 'false' %>"
+              title="<%= isFollowing ? 'Deixar de seguir este tópico' : 'Receber uma notificação quando alguém responder' %>">
+              <%- icon('bell', 14) %><%= isFollowing ? 'Seguindo' : 'Seguir tópico' %>
+            </button>
+          </form>
+          <button type="button" class="btn btn-outline btn-sm" data-toggle-target="report-topic-form" aria-controls="report-topic-form">
+            <%- icon('flag', 14) %>Denunciar tópico
+          </button>
+        <% } %>
+        <% if (isOwner && !topic.locked) { %>
+          <a href="/forum/topico/<%= topic._id %>/editar" class="btn btn-outline btn-sm"><%- icon('edit', 14) %>Editar meu tópico</a>
+        <% } %>
+        <% if (isOwner || isAdmin) { %>
+          <a href="/sugestoes/nova?topico=<%= topic._id %>" class="btn btn-outline btn-sm" title="Leve este assunto à direção como uma sugestão formal, com meta de apoios e resposta oficial"><%- icon('lightbulb', 14) %>Transformar em sugestão</a>
+        <% } %>
+        <% if (isOwner) { %>
+          <form method="POST" action="/forum/topico/<%= topic._id %>/excluir" class="inline-form"
+            data-confirm="Excluir este tópico? Esta ação não pode ser desfeita.">
+            <%- include('partials/csrf-field') %>
+            <button type="submit" class="btn btn-outline btn-sm"><%- icon('trash2', 14) %>Excluir meu tópico</button>
+          </form>
+        <% } %>
+        <% if (isAdmin) { %>
+          <div class="topic-admin-actions">
+            <form method="POST" action="/admin/forum/<%= topic._id %>/excluir" class="inline-form"
+              data-confirm="Excluir este tópico e todas as respostas? Esta ação não pode ser desfeita.">
+              <%- include('partials/csrf-field') %>
+              <button type="submit" class="danger"><%- icon('trash2', 14) %>Remover</button>
+            </form>
+            <form method="POST" action="/admin/forum/<%= topic._id %>/toggle-lock" class="inline-form">
+              <%- include('partials/csrf-field') %>
+              <button type="submit" class="warn"><%- icon('lock', 14) %><%= topic.locked ? 'Reabrir' : 'Encerrar' %></button>
+            </form>
+          </div>
+        <% } %>
+      </div>
+      <% if (loggedIn && !isOwner) { %>
+        <%- include('partials/report-form', { formId: 'report-topic-form', label: 'Por que você está denunciando este tópico?' }) %>
+      <% } %>
+    </div>
+  </article>
+
+  <div class="comments-header" id="comentarios">
+    <%- icon('messageSquare', 16) %>
+    <h2><%= totalComments %> <%= plural(totalComments, 'Resposta', 'Respostas') %></h2>
+  </div>
+
+  <div class="comments-list">
+    <% comments.forEach(function(c) { %>
+      <% var isOwn = !!me && String(c.author) === me; %>
+      <% var isSolution = solvedCommentId === String(c._id); %>
+      <article id="comentario-<%= c._id %>" class="comment-card <%= isOwn ? 'own' : '' %> <%= isSolution ? 'is-solution' : '' %>">
+        <div class="comment-top">
+          <div class="comment-author-row">
+            <div class="comment-avatar <%= isOwn ? 'own' : '' %>"><%- icon('user', 16) %></div>
+            <div>
+              <div class="comment-name-row">
+                <span class="name"><%= c.authorName %></span>
+                <span class="comment-role-tag"><%= c.authorRole %></span>
+                <% if (isOwn) { %><span class="comment-own-tag">Você</span><% } %>
+                <% if (isSolution) { %><span class="solution-badge"><%- icon('checkCircle2', 12) %>Resposta que resolveu</span><% } %>
+                <% if (isAdmin && c.suspectTerms && c.suspectTerms.length) { %><span class="badge badge-amber" title="Termos suspeitos: <%= c.suspectTerms.join(', ') %>">Termos suspeitos</span><% } %>
+              </div>
+              <div class="comment-date"><time datetime="<%= new Date(c.createdAt).toISOString() %>"><%= fmtDateTime(c.createdAt) %></time><% if (c.editedAt) { %> · editado em <time datetime="<%= new Date(c.editedAt).toISOString() %>"><%= fmtDateTime(c.editedAt) %></time><% } %></div>
+            </div>
+          </div>
+          <div class="comment-actions">
+            <% if (loggedIn && !isOwn) { %>
+              <button type="button" class="danger" title="Denunciar este comentário" aria-label="Denunciar comentário de <%= c.authorName %>"
+                data-toggle-target="report-comment-<%= c._id %>" aria-controls="report-comment-<%= c._id %>">
+                <%- icon('flag', 13) %>
+              </button>
+            <% } %>
+            <% if (isOwn && !topic.locked) { %>
+              <a href="/forum/comentario/<%= c._id %>/editar" title="Editar minha resposta" aria-label="Editar minha resposta"><%- icon('edit', 13) %></a>
+            <% } %>
+            <% if (isOwn) { %>
+              <form method="POST" action="/forum/comentario/<%= c._id %>/excluir" class="inline-form"
+                data-confirm="Excluir sua resposta? Esta ação não pode ser desfeita.">
+                <%- include('partials/csrf-field') %>
+                <button type="submit" class="danger" title="Excluir minha resposta" aria-label="Excluir minha resposta"><%- icon('trash2', 13) %></button>
+              </form>
+            <% } %>
+            <% if (isAdmin && !isOwn) { %>
+              <form method="POST" action="/admin/forum/comentario/<%= c._id %>/excluir" class="inline-form"
+                data-confirm="Excluir este comentário?">
+                <%- include('partials/csrf-field') %>
+                <input type="hidden" name="topicId" value="<%= topic._id %>">
+                <button type="submit" class="danger" title="Excluir comentário (admin)" aria-label="Excluir comentário de <%= c.authorName %> (admin)">
+                  <%- icon('trash2', 13) %>
+                </button>
+              </form>
+            <% } %>
+          </div>
+        </div>
+        <p class="comment-text"><%= c.text %></p>
+        <% if (canMarkSolution) { %>
+          <form method="POST" action="/forum/topico/<%= topic._id %>/solucao" class="solution-form">
+            <%- include('partials/csrf-field') %>
+            <input type="hidden" name="commentId" value="<%= c._id %>">
+            <button type="submit" class="solution-btn <%= isSolution ? 'active' : '' %>" aria-pressed="<%= isSolution ? 'true' : 'false' %>">
+              <%- icon('checkCircle2', 14) %><%= isSolution ? 'Desmarcar como solução' : 'Marcar como solução' %>
+            </button>
+          </form>
+        <% } %>
+        <% if (loggedIn && !isOwn) { %>
+          <%- include('partials/report-form', { formId: 'report-comment-' + c._id, commentId: c._id, label: 'Por que você está denunciando este comentário?' }) %>
+        <% } %>
+      </article>
+    <% }) %>
+  </div>
+
+  <%- include('partials/pagination', { anchor: 'comentarios' }) %>
+
+  <% if (!topic.locked) { %>
+    <% if (loggedIn) { %>
+      <div class="reply-box">
+        <h3>Sua Resposta</h3>
+        <form method="POST" action="/forum/topico/<%= topic._id %>/responder">
+          <%- include('partials/csrf-field') %>
+          <label for="reply-text" class="sr-only">Sua resposta</label>
+          <textarea class="input <%= replyError ? 'error' : '' %>" name="text" id="reply-text" rows="4" required maxlength="3000"
+            placeholder="Escreva sua resposta aqui. Seja claro e objetivo (mínimo de 10 caracteres)..."
+            data-char-count="reply-count" data-max="3000"
+            aria-describedby="reply-count<%= replyError ? ' reply-error' : '' %>"<%- replyError ? ' aria-invalid="true"' : '' %>><%= replyText %></textarea>
+          <% if (replyError) { %><p class="field-error reply-error" id="reply-error" tabindex="-1" data-autofocus-error><%- icon('alertCircle', 12) %><%= replyError %></p><% } %>
+          <div class="reply-footer-row">
+            <span class="reply-char-count" id="reply-count">0/3000 caracteres</span>
+            <button type="submit" class="btn btn-primary btn-sm"><%- icon('send', 14) %>Responder</button>
+          </div>
+        </form>
+      </div>
+    <% } else { %>
+      <div class="login-to-reply">
+        <p>Você precisa estar logado para responder.</p>
+        <div class="login-to-reply-actions">
+          <a href="/login?next=<%= encodeURIComponent(topicUrl) %>" class="btn btn-primary btn-sm"><%- icon('logIn', 16) %>Entrar</a>
+          <a href="/register" class="btn btn-secondary btn-sm">Criar conta</a>
+        </div>
+      </div>
+    <% } %>
+  <% } else { %>
+    <div class="notice-box gray">
+      <%- icon('lock', 16) %>
+      <p>Tópico encerrado — não é possível adicionar respostas.</p>
+    </div>
+  <% } %>
+</div>

@@ -1,0 +1,109 @@
+<%- include('../partials/admin-header') %>
+<div class="auth-header-row">
+  <a href="/admin/sugestoes" class="auth-back-btn" aria-label="Voltar para a lista de sugestões" title="Voltar para a lista de sugestões"><%- icon('arrowLeft', 16) %></a>
+  <div><h2 class="admin-form-title">Avaliar sugestão</h2></div>
+</div>
+<div class="admin-form-card admin-suggestion-detail">
+  <div>
+    <span class="badge <%= suggestion.moderationStatus === 'approved' ? 'badge-emerald' : suggestion.moderationStatus === 'rejected' ? 'badge-red' : 'badge-amber' %>">
+      <%= suggestion.moderationStatus === 'approved' ? 'Aprovada' : suggestion.moderationStatus === 'rejected' ? 'Rejeitada' : 'Pendente de aprovação' %>
+    </span>
+    <% if (suggestion.flaggedTerms && suggestion.flaggedTerms.length) { %>
+      <div class="auth-error"><%- icon('alertCircle', 16) %>A moderação automática encontrou termos proibidos: <%= suggestion.flaggedTerms.join(', ') %>.</div>
+    <% } %>
+    <% if (suggestion.suspectTerms && suggestion.suspectTerms.length) { %>
+      <div class="notice-box"><%- icon('alertCircle', 16) %><p>Termos suspeitos (não bloqueiam a publicação): <%= suggestion.suspectTerms.join(', ') %>.</p></div>
+    <% } %>
+    <h3 class="admin-suggestion-title"><%= suggestion.title %></h3>
+    <p class="suggestion-description"><%= suggestion.description %></p>
+  </div>
+
+  <div class="admin-suggestion-section">
+    <strong class="text-sm">Autor para moderação</strong>
+    <p class="text-sm"><%= suggestion.authorName %> <span class="text-gray-500">· <%= suggestion.isAnonymous ? 'publicação anônima' : 'publicação identificada' %></span></p>
+  </div>
+
+  <% if (suggestion.moderationStatus === 'pending') { %>
+    <div class="admin-suggestion-section">
+      <form method="POST" action="/admin/sugestoes/<%= suggestion._id %>/aprovar" class="inline-form">
+        <%- include('../partials/csrf-field') %>
+        <button class="btn btn-primary" type="submit"><%- icon('check', 16) %>Aprovar e publicar</button>
+      </form>
+    </div>
+    <div class="admin-suggestion-section">
+      <form method="POST" action="/admin/sugestoes/<%= suggestion._id %>/rejeitar" class="field">
+        <%- include('../partials/csrf-field') %>
+        <label for="reason">Motivo da rejeição <span class="text-gray-500">(opcional; o autor será avisado)</span></label>
+        <textarea id="reason" name="reason" class="input" rows="3" maxlength="1000" placeholder="Informe o motivo, se necessário."></textarea>
+        <button class="btn btn-danger" type="submit">Rejeitar sugestão</button>
+      </form>
+    </div>
+  <% } %>
+
+  <% if (suggestion.moderationStatus === 'approved') { %>
+    <%
+      var f = form || {
+        status: suggestion.status,
+        response: (suggestion.officialResponse && suggestion.officialResponse.text) || '',
+        department: (suggestion.officialResponse && suggestion.officialResponse.department) || '',
+        expectedDate: suggestion.expectedDate ? new Date(suggestion.expectedDate).toISOString().slice(0, 10) : ''
+      };
+    %>
+    <div class="admin-suggestion-section">
+      <strong class="text-sm">Apoios e meta</strong>
+      <p class="text-sm">
+        <%= supportCount %> <%= plural(supportCount, 'apoio', 'apoios') %> (meta: <%= goal %>).
+        <% if (info.goalReachedAt) { %>
+          Meta atingida em <%= fmtDate(info.goalReachedAt) %>.
+          <% if (info.awaiting) { %>Prazo de resposta: <strong><%= fmtDate(info.deadline) %></strong><%= info.overdue ? ' — vencido' : '' %>.<% } %>
+        <% } else { %>
+          Faltam <%= Math.max(goal - supportCount, 0) %> para a direção se comprometer a responder em até <%= responseDays %> dias.
+        <% } %>
+      </p>
+    </div>
+    <div class="admin-suggestion-section">
+      <form method="POST" action="/admin/sugestoes/<%= suggestion._id %>/status" class="field">
+        <%- include('../partials/csrf-field') %>
+        <h2>Andamento e resposta da direção</h2>
+        <label for="status">Andamento público</label>
+        <select class="input" id="status" name="status">
+          <option value="analysis" <%= f.status === 'analysis' ? 'selected' : '' %>>🟡 Em análise</option>
+          <option value="planned" <%= f.status === 'planned' ? 'selected' : '' %>>🔵 Planejada</option>
+          <option value="implemented" <%= f.status === 'implemented' ? 'selected' : '' %>>🟢 Implementada</option>
+          <option value="not_implemented" <%= f.status === 'not_implemented' ? 'selected' : '' %>>🔴 Não será implementada</option>
+        </select>
+        <label for="response">Resposta da direção <span class="text-gray-500">(aparece publicamente; obrigatória para “Não será implementada”)</span></label>
+        <textarea id="response" name="response" class="input <%= errors.response ? 'error' : '' %>" rows="5" maxlength="2000"
+          placeholder="Explique a decisão, os próximos passos ou o que foi feito."
+          <%- errors.response ? 'aria-invalid="true" aria-describedby="response-error"' : '' %>><%= f.response %></textarea>
+        <% if (errors.response) { %><p class="field-error" id="response-error" tabindex="-1" data-autofocus-error><%- icon('alertCircle', 12) %><%= errors.response %></p><% } %>
+        <label for="department">Setor ou responsável <span class="text-gray-500">(opcional)</span></label>
+        <input id="department" name="department" class="input <%= errors.department ? 'error' : '' %>" maxlength="80" value="<%= f.department %>" placeholder="Ex.: Direção de Ensino, Coordenação de TI">
+        <% if (errors.department) { %><p class="field-error"><%- icon('alertCircle', 12) %><%= errors.department %></p><% } %>
+        <label for="expectedDate">Previsão de conclusão <span class="text-gray-500">(só para “Planejada”)</span></label>
+        <input id="expectedDate" name="expectedDate" type="date" class="input <%= errors.expectedDate ? 'error' : '' %>" value="<%= f.expectedDate %>">
+        <% if (errors.expectedDate) { %><p class="field-error"><%- icon('alertCircle', 12) %><%= errors.expectedDate %></p><% } %>
+        <p class="field-hint">Ao salvar, o autor e quem apoiou a sugestão recebem uma notificação.</p>
+        <button class="btn btn-primary" type="submit">Salvar andamento e resposta</button>
+      </form>
+    </div>
+    <div class="admin-suggestion-section">
+      <a class="btn btn-outline btn-sm" href="/sugestoes/<%= suggestion._id %>" target="_blank" rel="noopener">Ver como aparece no site</a>
+    </div>
+  <% } %>
+
+  <% if (suggestion.moderationStatus === 'rejected' && suggestion.rejectionReason) { %>
+    <div class="admin-suggestion-section">
+      <strong class="text-sm">Motivo informado</strong>
+      <p class="text-sm"><%= suggestion.rejectionReason %></p>
+    </div>
+  <% } %>
+
+  <div class="admin-suggestion-section">
+    <form method="POST" action="/admin/sugestoes/<%= suggestion._id %>/excluir" data-confirm="Excluir esta sugestão definitivamente?">
+      <%- include('../partials/csrf-field') %>
+      <button class="btn btn-danger" type="submit"><%- icon('trash2', 16) %>Excluir sugestão</button>
+    </form>
+  </div>
+</div>
+<%- include('../partials/admin-footer') %>

@@ -1,0 +1,17 @@
+<% if (totalPages > 1) { %>
+  <nav class="pagination" aria-label="Paginação">
+    <% var sep = baseQuery ? baseQuery + '&' : ''; %>
+    <% var hash = (typeof anchor !== 'undefined' && anchor) ? '#' + anchor : ''; %>
+    <% if (page > 1) { %>
+      <a href="<%= basePath %>?<%= sep %>page=<%= page - 1 %><%= hash %>" class="btn btn-outline btn-sm" rel="prev"><span aria-hidden="true">←</span> Anterior</a>
+    <% } else { %>
+      <span class="btn btn-outline btn-sm pagination-disabled" aria-disabled="true"><span aria-hidden="true">←</span> Anterior</span>
+    <% } %>
+    <span class="pagination-info" aria-current="page">Página <%= page %> de <%= totalPages %></span>
+    <% if (page < totalPages) { %>
+      <a href="<%= basePath %>?<%= sep %>page=<%= page + 1 %><%= hash %>" class="btn btn-outline btn-sm" rel="next">Próxima <span aria-hidden="true">→</span></a>
+    <% } else { %>
+      <span class="btn btn-outline btn-sm pagination-disabled" aria-disabled="true">Próxima <span aria-hidden="true">→</span></span>
+    <% } %>
+  </nav>
+<% } %>

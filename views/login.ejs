@@ -1,0 +1,58 @@
+<% var f = (typeof form !== 'undefined' && form) ? form : {}; %>
+<div class="auth-page">
+  <div class="auth-box">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-icon"><%- icon('graduationCap', 28) %></div>
+        <h1 class="auth-title">Entrar no Sistema</h1>
+        <p class="auth-sub">IFSul Fórum / FAQ — Campus Bagé</p>
+      </div>
+
+      <% if (error) { %>
+        <div class="auth-error" tabindex="-1" data-autofocus-error><%- icon('alertCircle', 16) %><%= error %></div>
+      <% } %>
+
+      <% if (typeof googleEnabled !== 'undefined' && googleEnabled) { %>
+        <%- include('partials/google-button', { href: '/auth/google' + (f.next ? '?next=' + encodeURIComponent(f.next) : ''), label: 'Entrar com o Google' }) %>
+        <div class="auth-divider"><span>ou</span></div>
+      <% } %>
+
+      <form class="auth-form" method="POST" action="/login">
+        <%- include('partials/csrf-field') %>
+        <% if (f.next) { %><input type="hidden" name="next" value="<%= f.next %>"><% } %>
+        <div class="field">
+          <label for="login">E-mail institucional</label>
+          <input class="input" id="login" name="loginOrEmail" type="email" autocomplete="email" required
+            placeholder="nome@academico.ifsul.edu.br" value="<%= f.email || '' %>">
+        </div>
+        <div class="field">
+          <label for="pw">Senha</label>
+          <div class="field-wrap">
+            <input class="input has-right" id="pw" name="password" type="password" autocomplete="current-password" required>
+            <button type="button" class="field-right" data-toggle-password="pw">
+              <%- icon('eye', 16) %>
+            </button>
+          </div>
+        </div>
+        <div class="auth-forgot">
+          <a href="/forgot-password">Esqueci minha senha</a>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">
+          <%- icon('logIn', 16) %>
+          Entrar
+        </button>
+        <% if (typeof unverified !== 'undefined' && unverified) { %>
+          <p class="auth-footer-text">Não recebeu o e-mail? Digite sua senha acima e peça outro link.</p>
+          <button type="submit" formaction="/login/reenviar-confirmacao" class="btn btn-outline btn-lg btn-block">
+            <%- icon('mail', 16) %>
+            Reenviar e-mail de confirmação
+          </button>
+        <% } %>
+      </form>
+
+      <p class="auth-footer-text">
+        Ainda não tem conta? <a href="/register">Criar conta</a>
+      </p>
+    </div>
+  </div>
+</div>

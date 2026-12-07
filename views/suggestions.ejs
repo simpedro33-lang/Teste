@@ -1,0 +1,85 @@
+<%
+  var buildUrl = function (over) {
+    var p = { sort: sort !== 'recent' ? sort : '', status: status, category: category, q: q };
+    Object.keys(over).forEach(function (k) { p[k] = over[k]; });
+    var parts = [];
+    ['sort', 'status', 'category', 'q'].forEach(function (k) { if (p[k]) parts.push(k + '=' + encodeURIComponent(p[k])); });
+    return '/sugestoes' + (parts.length ? '?' + parts.join('&') : '');
+  };
+  var statusFilters = [
+    { value: '', label: 'Todas' },
+    { value: 'awaiting', label: 'Aguardando a direção' },
+    { value: 'analysis', label: 'Em análise' },
+    { value: 'planned', label: 'Planejadas' },
+    { value: 'implemented', label: 'Implementadas' },
+    { value: 'not_implemented', label: 'Não implementadas' }
+  ];
+%>
+<div class="container-sm suggestions-page">
+  <div class="suggestions-hero">
+    <div>
+      <h1>Sugestões para o Campus</h1>
+      <p>Envie propostas de melhoria para o IFSul Bagé e apoie as ideias que considera importantes. Quando uma sugestão chega a <strong><%= suggestionGoal %> apoios</strong>, a direção se compromete a responder em até <strong><%= suggestionResponseDays %> dias</strong>. Para conversar sobre um assunto, use o <a href="/forum">Fórum</a>.</p>
+    </div>
+    <% if (loggedIn) { %>
+      <a href="/sugestoes/nova" class="btn btn-primary btn-lg"><%- icon('lightbulb', 16) %>Enviar sugestão</a>
+    <% } else { %>
+      <a href="/login?next=%2Fsugestoes%2Fnova" class="btn btn-secondary">Entre para sugerir</a>
+    <% } %>
+  </div>
+
+  <% if (typeof submitted !== 'undefined' && submitted) { %>
+    <div class="auth-success" role="status"><%- icon('checkCircle2', 16) %>Recebemos sua sugestão! Ela será publicada após a aprovação da administração. Você pode acompanhar o andamento em Meu Perfil, na aba “Minha atividade”.</div>
+  <% } %>
+
+  <% if (suggestions.length > 0 || hasFilters) { %>
+    <form method="GET" action="/sugestoes" class="suggestion-filters" role="search" aria-label="Buscar e filtrar sugestões">
+      <% if (sort !== 'recent') { %><input type="hidden" name="sort" value="<%= sort %>"><% } %>
+      <% if (status) { %><input type="hidden" name="status" value="<%= status %>"><% } %>
+      <div class="suggestion-filters-field">
+        <label for="sug-q" class="sr-only">Buscar sugestões</label>
+        <input class="input" id="sug-q" type="search" name="q" value="<%= q %>" maxlength="80" placeholder="Buscar sugestões…">
+      </div>
+      <div class="suggestion-filters-field">
+        <label for="sug-cat" class="sr-only">Categoria</label>
+        <select class="input" id="sug-cat" name="category">
+          <option value="">Todas as categorias</option>
+          <% categories.forEach(function (c) { %><option value="<%= c.id %>" <%= category === c.id ? 'selected' : '' %>><%= c.label %></option><% }) %>
+        </select>
+      </div>
+      <button class="btn btn-secondary" type="submit"><%- icon('search', 16) %>Filtrar</button>
+      <% if (q || category) { %><a class="btn btn-outline" href="<%= buildUrl({ q: '', category: '' }) %>">Limpar</a><% } %>
+    </form>
+    <nav class="filter-row" aria-label="Ordenar sugestões">
+      <a href="<%= buildUrl({ sort: '' }) %>" class="sort-btn <%= sort === 'recent' ? 'active' : '' %>"<%- sort === 'recent' ? ' aria-current="true"' : '' %>><%- icon('clock', 16) %>Mais recentes</a>
+      <a href="<%= buildUrl({ sort: 'supported' }) %>" class="sort-btn <%= sort === 'supported' ? 'active' : '' %>"<%- sort === 'supported' ? ' aria-current="true"' : '' %>><%- icon('thumbsUp', 16) %>Mais apoiadas</a>
+    </nav>
+    <nav class="filter-row" aria-label="Filtrar sugestões por status">
+      <% statusFilters.forEach(function(f) { %>
+        <a href="<%= buildUrl({ status: f.value }) %>" class="sort-btn <%= status === f.value ? 'active' : '' %>"<%- status === f.value ? ' aria-current="true"' : '' %>><%= f.label %></a>
+      <% }) %>
+    </nav>
+  <% } %>
+
+  <% if (suggestions.length === 0) { %>
+    <div class="card suggestion-empty">
+      <%- icon('lightbulb', 48) %>
+      <% if (hasFilters) { %>
+        <h2>Nenhuma sugestão encontrada</h2>
+        <p>Tente outros filtros ou volte para ver todas as sugestões.</p>
+        <a href="/sugestoes" class="btn btn-outline">Ver todas</a>
+      <% } else { %>
+        <h2>Ainda não há sugestões publicadas</h2>
+        <p>As propostas aprovadas pela administração aparecerão aqui.</p>
+        <% if (loggedIn) { %><a href="/sugestoes/nova" class="btn btn-primary">Enviar a primeira sugestão</a><% } %>
+      <% } %>
+    </div>
+  <% } else { %>
+    <div class="suggestions-list">
+      <% suggestions.forEach(function(s) { %>
+        <%- include('partials/suggestion-card', { s: s, page: page, sort: sort, status: status, category: category, q: q }) %>
+      <% }) %>
+    </div>
+    <%- include('partials/pagination') %>
+  <% } %>
+</div>

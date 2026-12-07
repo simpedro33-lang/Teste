@@ -1,0 +1,70 @@
+<%- include('../partials/admin-header') %>
+<%
+  var suggestionTabs = [
+    { id: 'pending', label: 'Pendentes' },
+    { id: 'awaiting', label: 'Aguardando resposta' + (awaitingCount ? ' (' + awaitingCount + ')' : '') },
+    { id: 'approved', label: 'Aprovadas' },
+    { id: 'rejected', label: 'Rejeitadas' }, { id: 'all', label: 'Todas' }
+  ];
+%>
+<div class="admin-table-toolbar">
+  <h2>Sugestões (<%= total %>)</h2>
+  <nav class="tabs" aria-label="Filtrar sugestões">
+    <% suggestionTabs.forEach(function (t) { %>
+      <a class="tab-btn <%= filter === t.id ? 'active' : '' %>" href="/admin/sugestoes?filter=<%= t.id %>"<%- filter === t.id ? ' aria-current="page"' : '' %>><%= t.label %></a>
+    <% }) %>
+  </nav>
+</div>
+<% if (overdueCount > 0) { %>
+  <div class="auth-error" role="status"><%- icon('clock', 16) %><%= overdueCount %> <%= plural(overdueCount, 'sugestão passou', 'sugestões passaram') %> do prazo de <%= responseDays %> dias para a resposta da direção.</div>
+<% } %>
+<div class="admin-table-wrap">
+  <table class="admin-table">
+    <thead>
+      <tr><th>Sugestão</th><th class="md-table-cell">Autor real</th><th class="sm-table-cell">Moderação</th><th class="sm-table-cell">Apoios</th><th class="md-table-cell">Resposta</th><th class="right">Ações</th></tr>
+    </thead>
+    <tbody>
+      <% suggestions.forEach(function(s) { %>
+        <tr>
+          <td>
+            <div class="line-clamp-1 admin-table-title"><%= s.title %></div>
+            <span class="text-xs text-gray-500"><%= fmtDate(s.createdAt) %><%= s.isAnonymous ? ' · publicação anônima' : '' %></span>
+            <% if (s.flaggedTerms && s.flaggedTerms.length) { %><span class="badge badge-red badge-inline">Termos proibidos</span><% } %>
+            <% if (s.suspectTerms && s.suspectTerms.length) { %><span class="badge badge-amber badge-inline" title="<%= s.suspectTerms.join(', ') %>">Termos suspeitos</span><% } %>
+          </td>
+          <td class="md-table-cell"><%= s.authorName %></td>
+          <td class="sm-table-cell">
+            <span class="badge <%= s.moderationStatus === 'approved' ? 'badge-emerald' : s.moderationStatus === 'rejected' ? 'badge-red' : 'badge-amber' %>">
+              <%= s.moderationStatus === 'approved' ? 'Aprovada' : s.moderationStatus === 'rejected' ? 'Rejeitada' : 'Pendente' %>
+            </span>
+          </td>
+          <td class="sm-table-cell"><%= s.supportCount %></td>
+          <td class="md-table-cell">
+            <% if (s.moderationStatus !== 'approved') { %>—
+            <% } else if (s.hasResponse) { %><span class="badge badge-emerald">Respondida</span>
+            <% } else if (s.awaiting) { %><span class="badge <%= s.overdue ? 'badge-red' : 'badge-amber' %>" title="Prazo: <%= fmtDate(s.deadline) %>"><%= s.overdue ? 'Atrasada · ' : 'Prazo ' %><%= fmtDate(s.deadline) %></span>
+            <% } else { %><span class="text-xs text-gray-500">Meta: <%= Math.min(s.supportCount, s.goal) %>/<%= s.goal %></span><% } %>
+          </td>
+          <td class="right">
+            <div class="table-actions">
+              <a class="table-icon-btn edit" href="/admin/sugestoes/<%= s._id %>" title="Avaliar" aria-label="Avaliar a sugestão: <%= s.title %>"><%- icon('edit', 14) %></a>
+              <form method="POST" action="/admin/sugestoes/<%= s._id %>/excluir" data-confirm="Excluir esta sugestão definitivamente?" class="inline-form">
+                <%- include('../partials/csrf-field') %>
+                <button type="submit" class="table-icon-btn danger" title="Excluir" aria-label="Excluir a sugestão: <%= s.title %>"><%- icon('trash2', 14) %></button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+<% if (!suggestions.length) { %>
+  <div class="card suggestion-empty admin-empty">
+    <%- icon('lightbulb', 40) %>
+    <h3>Nenhuma sugestão nesta lista</h3>
+    <p>As sugestões enviadas pelos usuários aparecerão aqui para moderação.</p>
+  </div>
+<% } %>
+<%- include('../partials/pagination') %>
+<%- include('../partials/admin-footer') %>
